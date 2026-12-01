@@ -1,4 +1,4 @@
-const CACHE='kid-running-v21';
+const CACHE='kid-running-v22';
 const NETWORK_TIMEOUT_MS=1800;
 const ASSETS=['./','./index.html','./styles.css','./app.js','./core.js','./db.js','./auth.js','./backup.js','./restore.js','./export.js','./firebase.js','./firebase-config.js','./cloud.js'];
 
@@ -18,6 +18,11 @@ self.addEventListener('activate',event=>{
  );
 });
 
+// 畫面詢問目前生效的快取名稱（含部署 build id），用來判斷自己是否為舊版
+self.addEventListener('message',event=>{
+ if(event.data&&event.data.type==='get-cache'&&event.ports&&event.ports[0])event.ports[0].postMessage(CACHE);
+});
+
 function isSameOriginGet(request){
  return request.method==='GET'&&new URL(request.url).origin===self.location.origin;
 }
@@ -27,7 +32,8 @@ function isNetworkFirst(request){
  const accept=request.headers.get('accept')||'';
  if(accept.includes('text/html'))return true;
  const path=new URL(request.url).pathname;
- return path.endsWith('/')||path.endsWith('/index.html')||path.endsWith('.js');
+ // CSS 也走 network-first：避免新 JS 配上舊樣式（過去只有改 CACHE 版號才會換 CSS）
+ return path.endsWith('/')||path.endsWith('/index.html')||path.endsWith('.js')||path.endsWith('.css');
 }
 
 function canCache(response){

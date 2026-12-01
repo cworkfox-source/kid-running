@@ -85,6 +85,8 @@ Firebase JS SDK 釘死 **11.1.0**，由 CDN 載入。CDN 暫時失敗時本機�
 
 GitHub Actions 會把靜態檔（含 auth/backup/restore/firebase/cloud 模組）發到 GitHub Pages（無建置步驟）。資產路徑皆為相對路徑，可在專案子目錄下運作。`server.js` 僅供本機測試，不會上線。這個 workflow **不會**部署 Firebase 正式環境。
 
+部署時會把 commit SHA 蓋進 `sw.js` 的 `CACHE` 與 `app.js` 的 `APP_BUILD`：每次部署瀏覽器都會換新快取；已開著的舊分頁會出現「已有新版本」提示。HTML、JS、CSS 皆 network-first。新增網站檔案時，`test/deploy.test.js` 會檢查 `pages.yml`、`sw.js`、`index.html`、`server.js` 四份清單是否都已加入。開機檢查遇到 `file://`、非 https 或舊瀏覽器時，會直接說明原因，不會卡在載入畫面。
+
 首次啟用請到倉庫 **Settings → Pages → Build and deployment → Source** 選 **GitHub Actions**。若第一次 workflow 在開啟 Pages 前失敗，改完設定後到 **Actions** 重新執行 **Deploy static content to Pages**。
 
 每次更新前端須同步提高 `sw.js` 的 CACHE 版本（目前 `kid-running-v16`）。新 SW 安裝時會 `skipWaiting()`，啟用時刪除舊的 `kid-running-*` 快取並 `clients.claim()`；導覽／HTML 與所有 `.js` 採 network-first，等待 1.8 秒後可回退既有快取，一般重新整理即可拿到新頁面，不必手動清除網站資料。不提供安裝 UI。離線功能需首次成功載入、Service Worker 完成安裝後才能使用；行動裝置經區網 HTTP 不支援 Service Worker，請用 HTTPS 測試。

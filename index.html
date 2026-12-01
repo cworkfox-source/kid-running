@@ -5,6 +5,22 @@
  var FILES=['./','./index.html','./styles.css','./app.js','./core.js','./db.js','./auth.js','./backup.js','./restore.js','./export.js','./firebase.js','./firebase-config.js','./cloud.js','./sw.js'];
  var KEY='kid-running-boot-repair';
  function started(){return !!window.__kidRunningStarted;}
+ // 環境檢查：這幾種情況重抓程式也救不回來，直接說明原因，不做自動修復
+ function envProblem(){
+  if(location.protocol==='file:')return '請用網址開啟（例如 https://cworkfox-source.github.io/kid-running/），不要直接雙擊 index.html 檔案。';
+  if(window.isSecureContext===false)return '這個網址不是 https，瀏覽器會停用必要功能。請改用 https 網址開啟。';
+  var ok=false;try{ok=('noModule' in HTMLScriptElement.prototype)&&!!window.indexedDB&&!!(window.crypto&&crypto.randomUUID)&&typeof [].at==='function';}catch(e){}
+  if(!ok)return '這個瀏覽器版本太舊，無法執行本網站。請更新到最新版，或改用 Chrome、Edge、Safari（iPhone 需 iOS 15.4 以上）。';
+  return '';
+ }
+ var problem=envProblem();
+ if(problem){
+  window.__kidRunningBlocked=true;
+  var host=document.getElementById('app');
+  if(host)host.innerHTML='<main class="card boot-help"><h1>無法在這裡開啟</h1><p></p><p>成績資料存在原本使用的瀏覽器，不受影響。</p></main>';
+  if(host)host.querySelector('p').textContent=problem;
+  return;
+ }
  function repair(){
   var tasks=[];
   if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations)tasks.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister();}));}));
@@ -14,7 +30,7 @@
  function showHelp(){
   if(started())return;
   var app=document.getElementById('app');if(!app)return;
-  app.innerHTML='<main class="card boot-help"><h1>程式還沒載入完成</h1><p>可能是網路較慢，或手機還留著舊版程式。成績資料存在這台裝置，不會因為更新程式而被刪除。</p><button class="primary" type="button" id="boot-repair">更新程式並重新載入</button></main>';
+  app.innerHTML='<main class="card boot-help"><h1>程式還沒載入完成</h1><p>可能是網路較慢，或手機還留著舊版程式。成績資料存在這台裝置，不會因為更新程式而被刪除。</p><p class="muted">若重新載入後仍停在這裡，請把瀏覽器更新到最新版，或改用 Chrome、Edge、Safari。</p><button class="primary" type="button" id="boot-repair">更新程式並重新載入</button></main>';
   document.getElementById('boot-repair').onclick=function(){this.disabled=true;this.textContent='更新中…';repair();};
  }
  function autoRepair(){
@@ -30,4 +46,4 @@
  },true);
  setTimeout(showHelp,10000);
 })();
-</script><script type="module" src="./app.js"></script></body></html>
+</script><script type="module" src="./app.js"></script><noscript><main class="card boot-help"><h1>需要開啟 JavaScript</h1><p>請在瀏覽器設定允許 JavaScript 後重新整理。</p></main></noscript></body></html>

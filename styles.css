@@ -35,3 +35,4 @@
 .preview-row .preview-event{grid-column:1/-1}.preview-row select{width:100%;padding:5px;font-size:13px;margin-top:5px}
 .boot-help{max-width:520px;margin:48px auto}.boot-help h1{font-size:22px}
 .event-presets .preset-row{display:grid;grid-template-columns:minmax(48px,auto) repeat(5,minmax(0,1fr));gap:6px}.event-presets .preset-row .chip{padding:0 4px;min-width:0}.event-presets .chip.terrain{min-width:48px;padding:0 8px}
+#update-banner{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:12px;background:#fff;border:1px solid #a4c7b2;border-radius:12px;padding:10px 12px 10px 16px;box-shadow:0 5px 24px #0002;font-size:13px;width:max-content;max-width:calc(100% - 32px)}#update-banner .primary{padding:8px 14px;white-space:nowrap}

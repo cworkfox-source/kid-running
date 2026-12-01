@@ -180,3 +180,29 @@ test('A02 啟動先解析 auth 設定，已設定仍不誤報雲端成功',()=>{
  assert.equal(checking.code,'checking');
  assert.equal(FIREBASE_SDK_VERSION,'11.1.0');
 });
+
+test('A20 雲端元件載入卡住時會逾時，帳號狀態結束讀取（本機可儲存）',async()=>{
+ const service=createAuthService({
+  loadModules:()=>new Promise(()=>{}),
+  resolveConfig:()=>({configured:true,emulator:false,config:{projectId:'kid-running'}}),
+  initFirebase:async()=>({auth:{},firestore:{}}),
+  sessionStore:memoryStore(),
+  loadTimeoutMs:20
+ });
+ const waiting=service.whenResolved();
+ const snap=await service.start();
+ assert.equal(snap.resolving,false);
+ assert.equal(snap.user,null);
+ assert.equal(snap.loadError?.code,'load-timeout');
+ assert.equal((await waiting).resolving,false);
+});
+
+test('A21 whenResolved 在帳號確認後 resolve，已確認時立即回傳',async()=>{
+ const {service}=authHarness({authState:{uid:'u9'}});
+ const pending=service.whenResolved();
+ await service.start();
+ const snap=await pending;
+ assert.equal(snap.resolving,false);
+ assert.equal(snap.uid,'u9');
+ assert.equal((await service.whenResolved()).uid,'u9');
+});

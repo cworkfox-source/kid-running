@@ -34,6 +34,14 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html styles.css app.js core.js db.js sw.js auth.js backup.js restore.js export.js firebase.js firebase-config.js cloud.js _site/
+      - name: Stamp build id
+        # 每次部署 sw.js 內容都會變，瀏覽器必定安裝新版並清掉舊快取；app.js 帶同一個 id，畫面可判斷自己是否過期
+        run: |
+          BUILD="${GITHUB_SHA::7}"
+          sed -i "s/const CACHE='kid-running-v\([0-9]*\)'/const CACHE='kid-running-v\1-${BUILD}'/" _site/sw.js
+          sed -i "s/const APP_BUILD='dev'/const APP_BUILD='${BUILD}'/" _site/app.js
+          grep -q "kid-running-v[0-9]*-${BUILD}'" _site/sw.js
+          grep -q "APP_BUILD='${BUILD}'" _site/app.js
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact

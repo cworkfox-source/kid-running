@@ -6,6 +6,10 @@ import {createFirestoreCloud} from './cloud.js';
 import {createBackupService,describeBackupStatus} from './backup.js';
 import {restoreVersion,restorePreview,queryRestorableVersions,restoreListCopy} from './restore.js';
 import {exportFile,exportOutcomeMessage,INERT_DOWNLOAD_HINT} from './export.js';
+// 部署時由 pages.yml 換成 commit SHA，並同步寫進 sw.js 的 CACHE 名稱，用來判斷畫面是否還在跑舊版
+const APP_BUILD='dev';
+// index.html 的環境檢查已判定無法執行（file://、非 https、舊瀏覽器）時，保留其說明畫面，不再啟動
+if(globalThis.__kidRunningBlocked)throw Error('環境不支援，已停止啟動');
 globalThis.__kidRunningStarted=true;try{sessionStorage.removeItem('kid-running-boot-repair');}catch{}
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icons={home:'⌂',records:'☷',analysis:'↗',settings:'⚙'};
@@ -365,6 +369,20 @@ function bind(){document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()
 }
 function rerenderPreview(){$('#preview').innerHTML=previewHTML();bindPreview();}
 function bindPreview(){if($('#paste')){$('#paste').value=pasteDraft;$('#paste').oninput=e=>{markDraftContext();pasteDraft=e.target.value;preview=[];$('#preview').innerHTML='';};}document.querySelectorAll('[data-preview]').forEach(input=>{input.oninput=()=>{markDraftContext();const rec=preview[Number(input.dataset.preview)].record;if(input.dataset.field==='event'){const [sp,t]=input.value.split(':');rec.sport=sp;rec.terrain=t||'';}else rec[input.dataset.field]=input.dataset.field==='date'?input.value:Number(input.value);};input.onchange=rerenderPreview;});document.querySelectorAll('[data-keep]').forEach(input=>input.onchange=()=>{markDraftContext();preview[Number(input.dataset.keep)].keep=input.checked;rerenderPreview();});document.querySelectorAll('[data-keep-all]').forEach(button=>button.onclick=()=>{markDraftContext();const keep=button.dataset.keepAll==='1',dups=pasteDupInfo();preview.forEach((p,i)=>{if(dups[i])p.keep=keep;});rerenderPreview();});$('#confirm-import')?.addEventListener('click',()=>safe(async()=>{if(preview.some(x=>x.error)||!preview.length||!confirmDraftContext())return;const {importItems,skipped}=pasteImportPlan(preview,pasteDupInfo());if(!importItems.length){preview=[];pasteDraft='';draftContext=null;capture();render();toast(`沒有匯入新紀錄，已略過 ${skipped.length} 筆重複`);return;}const incoming=importItems.map((p,i)=>makeRecord(validate(p.record),i));if(!await saveRecords(incoming,{duplicatesReviewed:true}))return;preview=[];pasteDraft='';draftContext=null;capture();render();toast(`已匯入 ${incoming.length} 筆紀錄${skipped.length?`，略過 ${skipped.length} 筆重複`:''}`);}));}
+async function checkStaleBuild(){
+ const sw=navigator.serviceWorker.controller;
+ if(APP_BUILD==='dev'||!sw||$('#update-banner'))return;
+ const active=await new Promise(resolve=>{
+  try{const ch=new MessageChannel();ch.port1.onmessage=e=>resolve(e.data);sw.postMessage({type:'get-cache'},[ch.port2]);}catch{resolve(null);}
+  setTimeout(()=>resolve(null),3000);
+ });
+ if(typeof active!=='string'||active.endsWith(`-${APP_BUILD}`))return;
+ const bar=document.createElement('div');
+ bar.id='update-banner';bar.setAttribute('role','status');
+ bar.innerHTML='<span>已有新版本，重新載入即可使用（尚未送出的輸入會清除）。</span><button class="primary" type="button">重新載入</button>';
+ bar.querySelector('button').onclick=()=>location.reload();
+ document.body.appendChild(bar);
+}
 function attachNetworkHooks(){
  window.addEventListener('online',()=>{online=true;if(authUser)backupService?.checkQueue(authUser.uid);if(authUser&&(page==='settings')&&['offline','error'].includes(versionsQuery.status))loadVersions().then(render);});
  window.addEventListener('offline',()=>{online=false;render();});
@@ -421,7 +439,15 @@ try{
  const initialRoute=location.hash.slice(1);if(['home','records','analysis','settings'].includes(initialRoute))page=initialRoute;
  render();
  attachNetworkHooks();
- if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>reg.update().catch(()=>{})).catch(()=>toast('離線快取未啟用；請保持網路連線。'));
+ if('serviceWorker'in navigator){
+  const hadController=Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController)checkStaleBuild();});
+  navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{
+   reg.update().catch(()=>{});
+   // 電腦分頁常開好幾天：切回分頁時再檢查一次新版
+   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{});});
+  }).catch(()=>toast('離線快取未啟用；請保持網路連線。'));
+ }
  const bootAuth=await authService.start();
  authInfo=bootAuth;authUser=bootAuth.user;
  if(bootAuth.loadError)toast(bootAuth.available?(bootAuth.loadError.message||'Google 登入未完成'):'雲端元件暫時無法使用，本機仍可記錄。');

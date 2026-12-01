@@ -72,7 +72,9 @@ export function createAuthService(deps){
   now=()=>Date.now(),
   sessionStore=()=>globalThis.sessionStorage,
   delay=(fn,ms)=>setTimeout(fn,ms),
-  authStateTimeoutMs=2500
+  authStateTimeoutMs=2500,
+  // 有些網路（如機關防火牆）對 Google CDN 不回應也不拒絕，沒有上限會讓帳號狀態一直卡在讀取中、無法儲存
+  loadTimeoutMs=10000
  }=deps;
 
  let ready=false;
@@ -115,7 +117,22 @@ export function createAuthService(deps){
   return resolver?method(...args,resolver):method(...args);
  }
 
- function emit(){for(const fn of listeners)fn(snapshot());}
+ let resolvedWaiters=[];
+ function emit(){
+  if(!resolving&&resolvedWaiters.length){const waiters=resolvedWaiters;resolvedWaiters=[];waiters.forEach(fn=>fn());}
+  for(const fn of listeners)fn(snapshot());
+ }
+ /** 帳號狀態確認完成（成功、未登入或雲端元件失敗）後 resolve，回傳當下 snapshot。 */
+ function whenResolved(){
+  if(!resolving)return Promise.resolve(snapshot());
+  return new Promise(resolve=>resolvedWaiters.push(()=>resolve(snapshot())));
+ }
+ function withLoadTimeout(promise){
+  if(!(loadTimeoutMs>0))return promise;
+  let timer;
+  const timeout=new Promise((_,reject)=>{timer=delay(()=>reject(Object.assign(Error('雲端元件載入逾時，本機仍可記錄'),{code:'load-timeout'})),loadTimeoutMs);});
+  return Promise.race([promise,timeout]).finally(()=>clearTimeout(timer));
+ }
  function snapshot(){
   return {
    ready,resolving,user,persistence,loadError,configInfo,redirectPending,fromRedirect,
@@ -160,7 +177,7 @@ export function createAuthService(deps){
    if(!configInfo.configured){
     ready=true;resolving=false;emit();return snapshot();
    }
-   modules=await loadModules();
+   modules=await withLoadTimeout(loadModules());
    firebase=await initFirebase({modules,config:configInfo.config,emulator:configInfo.emulator});
    persistence=await applyPersistence(modules.auth,firebase.auth);
    let redirectUser=null;
@@ -241,7 +258,7 @@ export function createAuthService(deps){
  }
 
  return {
-  start,signInWithGoogle,signOut,snapshot,
+  start,signInWithGoogle,signOut,snapshot,whenResolved,
   subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn);},
   getFirebase:()=>firebase,
   getModules:()=>modules,

@@ -156,7 +156,17 @@ async function ensureChild(){
 }
 async function safe(fn){if(busy)return;busy=true;try{await fn();}catch(e){toast(`未完成：${e.message}。資料未成功儲存時請勿關閉頁面。`);}finally{busy=false;}}
 function makeRecord(r,index=0){const time=new Date(Date.now()+index).toISOString();return {...r,id:crypto.randomUUID(),childId:active().id,ownerUid:ownerId(),createdAt:time,updatedAt:time};}
-async function writeLocal(changes){if(authInfo.resolving)throw Error('帳號狀態讀取中，請稍候再儲存');const uid=ownerId();await write(changes.map(c=>c.value&&(c.store==='records'||c.store==='children')?{...c,value:{...c.value,ownerUid:uid}}:c),{bumpRevision:true,ownerUid:uid});if(!replacingData&&backupService&&authUser?.uid===uid&&accountState?.backupEnabled)backupService.noteLocalChange(uid);}
+async function writeLocal(changes){
+ // 開啟後幾秒內雲端元件可能還在載入：等帳號狀態確認後自動儲存（auth.js 有載入逾時上限），不再直接拒絕
+ if(authInfo.resolving){
+  const before=ownerId();
+  toast('正在確認帳號狀態，完成後會自動儲存…');
+  const snap=await authService.whenResolved();
+  authInfo=snap;authUser=snap.user;
+  // 確認後發現已登入其他帳號：小孩與資料歸屬可能不同，先不寫入，請使用者確認畫面後再按一次
+  if(ownerId()!==before)throw Error('帳號狀態已更新，請確認目前的小跑者後再按一次儲存');
+ }
+ const uid=ownerId();await write(changes.map(c=>c.value&&(c.store==='records'||c.store==='children')?{...c,value:{...c.value,ownerUid:uid}}:c),{bumpRevision:true,ownerUid:uid});if(!replacingData&&backupService&&authUser?.uid===uid&&accountState?.backupEnabled)backupService.noteLocalChange(uid);}
 async function replaceLocalData(task){
  const uid=ownerId();
  const shouldResume=Boolean(authUser&&backupService);

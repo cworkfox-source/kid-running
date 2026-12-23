@@ -32,9 +32,9 @@ npm run test:emulator
 
 - 首頁：今天日期、距離快捷鍵、記住上次距離、秒數快速輸入、備註與可選測試條件。
 - 本機文字解析：公尺／米／m、秒／s、7秒42、全形字元、日期省略年份、多行預覽與修改；確認後才原子性寫入。
-- 紀錄：日期排序、距離篩選、編輯、複製到表單、確認刪除、同距離前次比較、目前 PB（並列皆標示），以及手動掃描「日期＋距離＋秒數」完全相同的疑似重複資料後逐筆選擇刪除。
+- 紀錄：日期排序、距離篩選、編輯、複製到表單、確認刪除（10 秒內可復原）、同距離前次比較、目前 PB（並列皆標示），以及手動掃描「日期＋距離＋秒數」完全相同的疑似重複資料後逐筆選擇刪除。
 - 分析：相同小孩／距離比較、首筆到最新改善率、日期區間篩選與一鍵清除、SVG 日期軸趨勢、可反轉秒數 Y 軸、單日按距離統計；跨日顯示每日平均，選同一天則各筆連線。速度模式採同日各次 m/s 的平均值顯示。
-- 設定：新增、改名與切換小孩；每位小孩的紀錄、PB 與分析分開顯示。Google 帳號雲端版本備份、JSON 全量備份與確認取代還原、CSV 匯出（BOM 與公式注入防護）。
+- 設定：新增、改名與切換小孩（兩位以上時可直接從右上角切換）；每位小孩的紀錄、PB 與分析分開顯示。Google 帳號雲端版本備份、JSON 全量備份與確認取代還原、CSV 匯出（BOM 與公式注入防護）。
 - 異常值及疑似重複值需確認，絕不自動修正。
 - 基本 Service Worker 離線快取。未加入 PWA 安裝、AI API、跨裝置即時雙向同步或家庭共編。
 
@@ -89,7 +89,7 @@ GitHub Actions 會把靜態檔（含 auth/backup/restore/firebase/cloud 模組�
 
 首次啟用請到倉庫 **Settings → Pages → Build and deployment → Source** 選 **GitHub Actions**。若第一次 workflow 在開啟 Pages 前失敗，改完設定後到 **Actions** 重新執行 **Deploy static content to Pages**。
 
-每次更新前端須同步提高 `sw.js` 的 CACHE 版本（目前 `kid-running-v16`）。新 SW 安裝時會 `skipWaiting()`，啟用時刪除舊的 `kid-running-*` 快取並 `clients.claim()`；導覽／HTML 與所有 `.js` 採 network-first，等待 1.8 秒後可回退既有快取，一般重新整理即可拿到新頁面，不必手動清除網站資料。不提供安裝 UI。離線功能需首次成功載入、Service Worker 完成安裝後才能使用；行動裝置經區網 HTTP 不支援 Service Worker，請用 HTTPS 測試。
+每次更新前端須同步提高 `sw.js` 的 CACHE 版本（目前 `kid-running-v23`）。新 SW 安裝時會 `skipWaiting()`，啟用時刪除舊的 `kid-running-*` 快取並 `clients.claim()`；導覽／HTML 與所有 `.js` 採 network-first，等待 1.8 秒後可回退既有快取，一般重新整理即可拿到新頁面，不必手動清除網站資料。不提供安裝 UI。離線功能需首次成功載入、Service Worker 完成安裝後才能使用；行動裝置經區網 HTTP 不支援 Service Worker，請用 HTTPS 測試。
 
 ## 注意
 
